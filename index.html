@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>See a music: prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#f7f0e4;--ink:#1d1a16;--muted:#5e554b;--orange:#ff6b2c;--orange-dk:#e8541a;--pink:#ff8fb1;--pink-dk:#e5578a;--green:#17734b}
+*{box-sizing:border-box;margin:0}
+body{background:#e9dfcf;font:16px/1.4 "Bricolage Grotesque",system-ui,sans-serif;color:var(--ink);min-height:100vh;display:grid;place-items:center}
+.phone{width:390px;height:844px;background:var(--cream);border-radius:44px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(29,26,22,.25);position:relative}
+body.bare{background:var(--cream);display:block} body.bare .phone{border-radius:0;box-shadow:none;position:absolute;left:0;top:0}
+header{display:flex;justify-content:space-between;align-items:center;padding:52px 22px 6px}
+.logo{font-weight:800;font-size:20px;letter-spacing:-.02em;display:flex;gap:8px;align-items:center}
+.logo i{width:22px;height:22px;border-radius:50%;background:var(--orange-dk);display:inline-block;box-shadow:12px 0 0 -4px var(--pink-dk)}
+.track{padding:0 22px;font-size:14px;color:var(--muted)}
+.track b{display:block;font-size:22px;color:var(--ink);letter-spacing:-.01em}
+canvas{display:block;width:390px;height:360px}
+.cap{margin:0 16px;background:var(--ink);color:var(--cream);border-radius:22px;padding:16px 18px;min-height:92px}
+.cap small{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;opacity:.75;margin-bottom:4px}
+.cap p{font-size:21px;line-height:1.25;font-weight:600}
+.chips{display:flex;gap:6px;padding:14px 16px 0;flex-wrap:wrap}
+.chip{border:2px solid var(--ink);border-radius:30px;padding:4px 10px 4px 7px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:6px;transition:background .1s}
+.chip svg{width:16px;height:16px}
+.chip.on[data-k=bass]{background:var(--orange)}
+.chip.on[data-k=drums]{background:var(--pink)}
+.chip.on[data-k=melody]{background:var(--green);color:var(--cream);border-color:var(--green)}
+.chip.on[data-k=voice]{background:var(--pink)}
+.bar{margin:16px 22px 0;height:6px;border-radius:3px;background:#e2d6c3;position:relative}
+.bar span{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:3px}
+.times{display:flex;justify-content:space-between;padding:6px 22px 0;font-size:13px;color:var(--muted)}
+.controls{display:flex;align-items:center;justify-content:space-between;padding:12px 22px 0}
+.play{width:68px;height:68px;border-radius:50%;border:0;background:var(--ink);color:var(--cream);font:700 15px "Bricolage Grotesque",sans-serif;cursor:pointer}
+.feel{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.feel span{font-size:13px;color:var(--muted)}
+.seg{display:flex;border:2px solid var(--ink);border-radius:30px;overflow:hidden}
+.seg button{border:0;background:none;font:600 14px "Bricolage Grotesque",sans-serif;padding:0 14px;min-height:44px;cursor:pointer;color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--cream)}
+button:focus-visible{outline:3px solid var(--orange-dk);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<main class="phone" aria-label="See a music player">
+ <header><div class="logo"><i aria-hidden="true"></i>See a music</div><span style="font-size:14px;color:var(--muted)">Demo</span></header>
+ <div class="track"><b>Warm Lines</b>Demo track · 96 BPM</div>
+ <canvas id="stage" width="780" height="720" role="img" aria-label="Shapes for each instrument: orange circle is the bass, pink flashes are the drums, the green line is the melody, the pink wave is the voice."></canvas>
+ <section class="cap" aria-label="Sound in words">
+  <small>Sound in words</small>
+  <p id="cap" aria-live="polite">[press play]</p>
+ </section>
+ <div class="chips" aria-label="Instruments playing now">
+  <span class="chip" data-k="bass"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#e8541a"/></svg>Bass</span>
+  <span class="chip" data-k="drums"><svg viewBox="0 0 16 16"><path d="M1 15a7 7 0 0 1 14 0z" fill="#e5578a"/></svg>Drums</span>
+  <span class="chip" data-k="melody"><svg viewBox="0 0 16 16"><path d="M1 12 5 5l4 6 6-9" stroke="#17734b" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Melody</span>
+  <span class="chip" data-k="voice"><svg viewBox="0 0 16 16"><path d="M1 8c2-5 4-5 5 0s3 5 5 0 3-3 4 0" stroke="#e5578a" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>Voice</span>
+ </div>
+ <div class="bar" aria-hidden="true"><span id="prog" style="width:0"></span></div>
+ <div class="times" aria-hidden="true"><span id="now">0:00</span><span>0:20</span></div>
+ <div class="controls">
+  <button class="play" id="play" aria-label="Play">Play</button>
+  <div class="feel"><span id="feelLabel">Feel the beat</span>
+   <div class="seg" role="group" aria-labelledby="feelLabel">
+    <button data-v="0" aria-pressed="false">Off</button><button data-v="1" aria-pressed="true">Soft</button><button data-v="2" aria-pressed="false">Strong</button>
+   </div></div>
+ </div>
+ <p class="sr" id="vibnote"></p>
+</main>
+<audio id="audio" src="track.wav" preload="auto"></audio>
+<script src="timeline.js"></script>
+<script>
+const TL = window.TL, FPS = TL.fps;
+const C = {cream:'#f7f0e4', ink:'#1d1a16', orange:'#e8541a', orangeL:'#ff6b2c', pink:'#e5578a', pinkL:'#ff8fb1', green:'#17734b'};
+const cv = document.getElementById('stage'), g = cv.getContext('2d');
+g.scale(2, 2);                                   // sharp on retina screens
+const W = 390, H = 360;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const recent = (k, t) => { let m = 0; for (let i = 0; i < 18; i++) m = Math.max(m, lv(k, t - i / FPS)); return m; };   // loudest in the last 0.6 s
+const lv = (k, t) => { const a = TL.levels[k]; return a[Math.max(0, Math.min(a.length - 1, Math.floor(t * FPS)))] || 0; };
+const pitchAt = t => TL.pitch[Math.max(0, Math.min(TL.pitch.length - 1, Math.floor(t * FPS)))];
+const caption = t => { let c = ''; for (const [s, txt] of TL.captions) if (t >= s) c = txt; return c; };
+
+function draw(t) {
+  g.fillStyle = C.cream; g.fillRect(0, 0, W, H);
+  const bass = lv('bass', t), kick = lv('kick', t), snare = lv('snare', t), hat = lv('hat', t), voice = lv('voice', t);
+  const m = reduce ? 0.35 : 1;                   // calmer movement if the person asks for less motion
+
+  // Bass: one big orange circle that breathes with the low notes
+  g.fillStyle = C.orange;
+  g.beginPath(); g.arc(150, 205, 58 + 62 * bass * m, 0, 7); g.fill();
+
+  // Kick drum: a pink half circle rising from the floor
+  if (kick > 0.03) { g.fillStyle = C.pinkL; g.beginPath(); g.arc(300, H, 30 + 110 * kick * m, Math.PI, 0); g.fill(); }
+  // Snare: three green bars that jump
+  for (let i = 0; i < 3; i++) { const h = 14 + 90 * snare * m * (1 - i * 0.2); g.fillStyle = C.green; g.fillRect(300 + i * 22, 70, 14, h); }
+  // Hi-hat: small ink dots that light up
+  g.fillStyle = C.ink;
+  for (let i = 0; i < 6; i++) { g.globalAlpha = 0.18 + 0.82 * hat; g.beginPath(); g.arc(290 + i * 14, 50, 3.5, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+
+  // Voice: a pink wave across the top, as tall as the voice is loud
+  g.strokeStyle = C.pink; g.lineWidth = 6; g.lineCap = 'round';
+  g.beginPath();
+  for (let x = 20; x <= 250; x += 3) {
+    const y = 70 + Math.sin(x / 18 - t * 5) * 28 * voice * m;
+    x === 20 ? g.moveTo(x, y) : g.lineTo(x, y);
+  }
+  g.stroke();
+
+  // Melody: a green line that draws the last 2.5 seconds of notes, high notes higher
+  g.strokeStyle = C.green; g.lineWidth = 7; g.lineJoin = 'round';
+  g.beginPath(); let pen = false, last = null;
+  for (let i = 0; i <= 75; i++) {
+    const tt = t - 2.5 + i / 30, p = tt >= 0 ? pitchAt(tt) : -1, x = 30 + i * 4.4;
+    if (p < 0) { pen = false; continue; }
+    const y = 330 - p * 150;
+    pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; last = [x, y];
+  }
+  g.stroke();
+  if (last && pitchAt(t) >= 0) { g.fillStyle = C.green; g.beginPath(); g.arc(last[0], last[1], 11, 0, 7); g.fill(); }
+}
+
+const capEl = document.getElementById('cap'), chips = [...document.querySelectorAll('.chip')];
+function ui(t) {
+  const c = caption(t) || '[press play]';
+  if (capEl.textContent !== c) capEl.textContent = c;
+  const on = {bass: recent('bass', t) > .1, drums: Math.max(recent('kick', t), recent('snare', t), recent('hat', t)) > .1, melody: recent('melody', t) > .1, voice: recent('voice', t) > .1};
+  for (const ch of chips) ch.classList.toggle('on', on[ch.dataset.k]);
+  document.getElementById('prog').style.width = (t / TL.duration * 100) + '%';
+  document.getElementById('now').textContent = '0:' + String(Math.floor(t)).padStart(2, '0');
+}
+
+// Vibration: one buzz on every kick drum (Android browsers; iPhone has no web vibration)
+let feel = 1, nextKick = 0;
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+  feel = +b.dataset.v;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  if (!('vibrate' in navigator) && feel) document.getElementById('vibnote').textContent = 'This phone cannot vibrate from the web. Shapes and words still work.';
+});
+function buzz(t) {
+  while (nextKick < TL.kicks.length && TL.kicks[nextKick] <= t) {
+    if (feel && navigator.vibrate && t - TL.kicks[nextKick] < 0.1) navigator.vibrate(feel === 2 ? 90 : 35);
+    nextKick++;
+  }
+}
+
+const audio = document.getElementById('audio'), play = document.getElementById('play');
+play.onclick = () => audio.paused ? audio.play() : audio.pause();
+audio.onplay = () => { play.textContent = 'Pause'; play.setAttribute('aria-label', 'Pause'); loop(); };
+audio.onpause = audio.onended = () => { play.textContent = 'Play'; play.setAttribute('aria-label', 'Play'); };
+audio.onseeked = () => { nextKick = TL.kicks.findIndex(k => k >= audio.currentTime); if (nextKick < 0) nextKick = TL.kicks.length; };
+// Backup clock: keeps words and buzz in time even when animation frames are paused (background tab)
+audio.ontimeupdate = () => { ui(audio.currentTime); buzz(audio.currentTime); };
+function loop() { const t = audio.currentTime; draw(t); ui(t); buzz(t); if (!audio.paused) requestAnimationFrame(loop); }
+
+// ?t=12.5 shows one moment without sound (for screenshots); ?bare hides the phone frame
+const q = new URLSearchParams(location.search);
+if (q.has('bare')) document.body.classList.add('bare');
+const t0 = q.has('t') ? +q.get('t') : 0;
+draw(t0); if (q.has('t')) ui(t0);
+// flags used to build the demo video: playing button, empty stage, marked progress bar and time
+if (q.has('playing')) { play.textContent = 'Pause'; play.setAttribute('aria-label', 'Pause'); }
+if (q.has('nostage')) { g.fillStyle = '#00ff00'; g.fillRect(0, 0, W, H); }
+if (q.has('noprog')) { const p = document.getElementById('prog'); p.style.width = '100%'; p.style.background = '#00ffff'; document.getElementById('now').style.color = '#ff00ff'; }
+</script>
+</body>
+</html>
